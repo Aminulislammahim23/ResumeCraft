@@ -4,24 +4,26 @@ export type CV = {
   name: string; title: string; email: string; phone: string; location: string; website: string;
   summary: string; skills: string; experience: Experience[]; education: Education[];
   certifications: string; languages: string;
+  /** Resume & traditional CV */
+  photo?: string;
   /** Traditional CV only */
-  photo?: string; dob?: string; nationality?: string;
+  dob?: string; nationality?: string;
 };
 
 export type DocMode = "resume" | "cv-traditional" | "cv-ats";
 export type Template = "classic" | "modern";
 
-export const modeMeta: Record<DocMode, { label: string; detail: string; noun: string; eyebrow: string; photo: boolean; tip: string }> = {
+export const modeMeta: Record<DocMode, { label: string; detail: string; noun: string; eyebrow: string; photo: boolean; personal: boolean; tip: string }> = {
   resume: {
-    label: "Resume", detail: "Concise · 1–2 pages", noun: "resume", eyebrow: "Concise. Targeted. Impactful.", photo: false,
-    tip: "Resume tip: Keep it to one page if you have under 10 years of experience, and lead every bullet with a result.",
+    label: "Resume", detail: "Concise · 1–2 pages", noun: "resume", eyebrow: "Concise. Targeted. Impactful.", photo: true, personal: false,
+    tip: "Resume tip: Keep it to one page if you have under 10 years of experience, and lead every bullet with a result. A friendly, professional photo adds a personal touch.",
   },
   "cv-traditional": {
-    label: "Traditional CV", detail: "With photo", noun: "CV", eyebrow: "Classic. Personal. Complete.", photo: true,
+    label: "Traditional CV", detail: "With photo", noun: "CV", eyebrow: "Classic. Personal. Complete.", photo: true, personal: true,
     tip: "Traditional CV tip: Use a recent, professional headshot with a plain background. Skip photos when applying through online job portals.",
   },
   "cv-ats": {
-    label: "ATS-optimised CV", detail: "No photo", noun: "CV", eyebrow: "Simple. Professional. ATS-ready.", photo: false,
+    label: "ATS-optimised CV", detail: "No photo", noun: "CV", eyebrow: "Simple. Professional. ATS-ready.", photo: false, personal: false,
     tip: "ATS tip: Keep formatting simple, use standard section headings, and tailor your skills and achievements to each role.",
   },
 };

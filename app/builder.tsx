@@ -30,7 +30,7 @@ function Tip({ children }: { children: React.ReactNode }) {
 }
 
 /** Photo upload for the traditional CV. */
-function PhotoField({ photo, onChange }: { photo?: string; onChange: (v: string | undefined) => void }) {
+function PhotoField({ photo, onChange, optional = false }: { photo?: string; onChange: (v: string | undefined) => void; optional?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
@@ -50,8 +50,8 @@ function PhotoField({ photo, onChange }: { photo?: string; onChange: (v: string 
         {photo ? <img src={photo} alt="Your photo" className="h-full w-full object-cover" /> : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></svg>}
       </div>
       <div className="min-w-0">
-        <p className="text-sm font-bold">Profile photo</p>
-        <p className="mt-0.5 text-xs leading-5 text-slate-500">A recent, professional headshot. It&apos;s cropped to a portrait automatically.</p>
+        <p className="flex items-center gap-2 text-sm font-bold">Profile photo{optional && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Optional</span>}</p>
+        <p className="mt-0.5 text-xs leading-5 text-slate-500">A recent, professional headshot. It&apos;s cropped automatically and styled to match your template.</p>
         <div className="mt-2.5 flex gap-2">
           <button type="button" onClick={() => input.current?.click()} className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-600">{photo ? "Change photo" : "Upload photo"}</button>
           {photo && <button type="button" onClick={() => onChange(undefined)} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-500 transition hover:bg-rose-50">Remove</button>}
@@ -97,9 +97,9 @@ export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, set
   const update = (key: keyof CV, value: string | undefined) => setCv(old => ({ ...old, [key]: value }));
   const completeness = useMemo(() => {
     const checks = [cv.name, cv.title, cv.email, cv.phone, cv.summary, cv.skills, cv.experience[0]?.role, cv.education[0]?.degree];
-    if (meta.photo) checks.push(cv.photo ?? "");
+    if (meta.personal) checks.push(cv.photo ?? "");
     return Math.round(checks.filter(Boolean).length / checks.length * 100);
-  }, [cv, meta.photo]);
+  }, [cv, meta.personal]);
   const tabIndex = tabs.findIndex(t => t.id === activeTab);
 
   const save = () => {
@@ -137,23 +137,24 @@ export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, set
       .to("[data-word]", { yPercent: -110, duration: 0.4, stagger: 0.03 }, 0);
   };
 
-  /* ---------- Intro sequence ---------- */
+  /* ---------- Intro sequence ----------
+     Every tween uses fromTo with an explicit end state, so the intro is
+     idempotent: React Strict Mode (dev) runs this effect twice, and a plain
+     .from() would read the half-reverted hidden state as its end value. */
   useGSAP(() => {
-    const mm = gsap.matchMedia();
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" }, onComplete: () => { introDone.current = true; } });
-      tl.set("[data-intro]", { autoAlpha: 1 })
-        .from("[data-intro='header']", { yPercent: -100, duration: 0.8 })
-        .from("[data-intro='eyebrow']", { y: 14, autoAlpha: 0, duration: 0.6 }, "-=0.45")
-        .from("[data-word]", { yPercent: 115, rotate: 4, duration: 1, stagger: 0.07, ease: "expo.out" }, "<0.05")
-        .from("[data-intro='sub']", { y: 12, autoAlpha: 0, duration: 0.6 }, "-=0.7")
-        .from("[data-intro='meter']", { y: 20, autoAlpha: 0, scale: 0.96, duration: 0.7 }, "-=0.55")
-        .from("[data-intro='form']", { y: 48, autoAlpha: 0, duration: 1, ease: "expo.out" }, "-=0.5")
-        .from("[data-intro='form'] [data-tab]", { y: 10, autoAlpha: 0, stagger: 0.04, duration: 0.5 }, "-=0.75")
-        .from("[data-intro='preview']", { y: 60, rotateX: 10, transformPerspective: 1400, transformOrigin: "50% 0%", autoAlpha: 0, duration: 1.2, ease: "expo.out", clearProps: "transform" }, "-=0.95")
-        .from("[data-cv-block]", { y: 14, autoAlpha: 0, stagger: 0.07, duration: 0.6, clearProps: "transform,opacity,visibility" }, "-=0.8");
-    });
-    mm.add("(prefers-reduced-motion: reduce)", () => { gsap.set("[data-intro]", { autoAlpha: 1 }); introDone.current = true; });
+    const show = { autoAlpha: 1, y: 0, x: 0, scale: 1, yPercent: 0, rotate: 0, rotateX: 0 };
+    if (!dur(1)) { gsap.set("[data-intro]", { autoAlpha: 1 }); introDone.current = true; return; }
+    gsap.timeline({ defaults: { ease: "power3.out" }, onComplete: () => { introDone.current = true; } })
+      .set("[data-intro]", { autoAlpha: 1 })
+      .fromTo("[data-intro='header']", { yPercent: -100 }, { yPercent: 0, duration: 0.8, clearProps: "transform" })
+      .fromTo("[data-intro='eyebrow']", { y: 14, autoAlpha: 0 }, { ...show, duration: 0.6 }, "-=0.45")
+      .fromTo("[data-word]", { yPercent: 115, rotate: 4 }, { yPercent: 0, rotate: 0, duration: 1, stagger: 0.07, ease: "expo.out" }, "<0.05")
+      .fromTo("[data-intro='sub']", { y: 12, autoAlpha: 0 }, { ...show, duration: 0.6 }, "-=0.7")
+      .fromTo("[data-intro='meter']", { y: 20, autoAlpha: 0, scale: 0.96 }, { ...show, duration: 0.7 }, "-=0.55")
+      .fromTo("[data-intro='form']", { y: 48, autoAlpha: 0 }, { ...show, duration: 1, ease: "expo.out", clearProps: "transform" }, "-=0.5")
+      .fromTo("[data-intro='form'] [data-tab]", { y: 10, autoAlpha: 0 }, { ...show, stagger: 0.04, duration: 0.5, clearProps: "transform" }, "-=0.75")
+      .fromTo("[data-intro='preview']", { y: 60, rotateX: 10, transformPerspective: 1400, transformOrigin: "50% 0%", autoAlpha: 0 }, { ...show, duration: 1.2, ease: "expo.out", clearProps: "transform" }, "-=0.95")
+      .fromTo("[data-intro='preview'] [data-cv-block]", { y: 14, autoAlpha: 0 }, { ...show, stagger: 0.07, duration: 0.6, clearProps: "transform,opacity,visibility" }, "-=0.8");
   }, { scope: root });
 
   /* ---------- Sliding tab indicator ---------- */
@@ -226,7 +227,7 @@ export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, set
   }, [cv]);
 
   const contact = [cv.email, cv.phone, cv.location, cv.website];
-  if (meta.photo) contact.push(cv.dob ? `Born ${cv.dob}` : "", cv.nationality ? `Nationality: ${cv.nationality}` : "");
+  if (meta.personal) contact.push(cv.dob ? `Born ${cv.dob}` : "", cv.nationality ? `Nationality: ${cv.nationality}` : "");
   const showPhoto = meta.photo && cv.photo;
 
   return <div ref={root}>
@@ -291,7 +292,7 @@ export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, set
           <div className="p-6">
             <div ref={formBody} className="space-y-5">
               {activeTab === "personal" && <>
-                {meta.photo && <PhotoField photo={cv.photo} onChange={v => update("photo", v)} />}
+                {meta.photo && <PhotoField photo={cv.photo} optional={!meta.personal} onChange={v => update("photo", v)} />}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Full name" value={cv.name} onChange={v => update("name", v)} />
                   <Field label="Professional title" value={cv.title} onChange={v => update("title", v)} />
@@ -299,7 +300,7 @@ export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, set
                   <Field label="Phone number" value={cv.phone} onChange={v => update("phone", v)} />
                   <Field label="Location" value={cv.location} onChange={v => update("location", v)} />
                   <Field label="LinkedIn / Portfolio" value={cv.website} onChange={v => update("website", v)} />
-                  {meta.photo && <>
+                  {meta.personal && <>
                     <Field label="Date of birth (optional)" value={cv.dob ?? ""} placeholder="e.g. 14 March 1998" onChange={v => update("dob", v)} />
                     <Field label="Nationality (optional)" value={cv.nationality ?? ""} placeholder="e.g. British" onChange={v => update("nationality", v)} />
                   </>}
@@ -307,7 +308,7 @@ export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, set
                 <Tip>{mode === "cv-ats"
                   ? "Leave out photos, date of birth and other personal details — applicant-tracking systems ignore them and they can introduce bias."
                   : mode === "resume"
-                    ? "Use a professional email address and include your city/country. A full street address is unnecessary on a resume."
+                    ? "Use a professional email address and include your city/country. If you add a photo, choose a well-lit headshot with a plain background."
                     : "Personal details like date of birth and nationality are expected in some countries but optional elsewhere — only include what's customary where you're applying."}</Tip>
               </>}
               {activeTab === "summary" && <><Field label={mode === "resume" ? "Profile" : "Professional summary"} value={cv.summary} onChange={v => update("summary", v)} multiline /><Tip>{mode === "resume" ? "Keep it to 2–3 punchy sentences focused on the role you want." : "Aim for 2–4 concise sentences. Mention your experience, strongest skills, and the value you bring."}</Tip></>}

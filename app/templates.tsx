@@ -90,6 +90,7 @@ function prep(cv: CV) {
     name: cv.name || "Your Name",
     initials: (cv.name || "Your Name").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join(""),
     title: cv.title,
+    photo: cv.photo,
     contact: [cv.email, cv.phone, cv.location, cv.website].filter(Boolean),
     summary: cv.summary.trim(),
     exp: cv.experience.filter(x => x.role || x.company).map(x => ({ ...x, dates: span(x.start, x.end), items: lines(x.bullets) })),
@@ -173,6 +174,16 @@ function Timeline({ t, children }: { t: Theme; children: React.ReactNode[] }) {
   </div>;
 }
 
+/** Profile photo styled per template. Renders nothing when no photo was uploaded. */
+function Photo({ d, size, shape = "circle", ring, className = "" }: { d: Data; size: number; shape?: "circle" | "portrait" | "rounded"; ring?: string; className?: string }) {
+  if (!d.photo) return null;
+  const radius = shape === "circle" ? "rounded-full" : shape === "portrait" ? "rounded-xl" : "rounded-2xl";
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={d.photo} alt={d.name} className={`shrink-0 object-cover ${radius} ${className}`} style={{ width: size, height: shape === "portrait" ? Math.round(size * 1.25) : size, boxShadow: ring }} />;
+}
+/** Double ring: a gap in `inner` colour, then an `outer` coloured ring. */
+const ringOf = (inner: string, outer: string) => `0 0 0 3px ${inner}, 0 0 0 5px ${outer}`;
+
 type SecProps = { d: Data; t: Theme; h: HeadingVariant };
 
 const Summary = ({ d, t, h, title = "Profile" }: SecProps & { title?: string }) => d.summary ? <section data-cv-block><Heading v={h} t={t}>{title}</Heading><p className="whitespace-pre-line text-[11px] leading-[1.7] text-slate-700">{d.summary}</p></section> : null;
@@ -217,8 +228,10 @@ function SidebarLayout({ d, t, variant }: { d: Data; t: Theme; variant: "dark" |
   const aside = (
     <aside key="aside" className={`w-[33%] shrink-0 space-y-6 px-7 py-9 ${dark ? "text-white" : ""}`}
       style={dark ? { background: `linear-gradient(180deg, ${p.dark}, ${a(p.dark, 0.94)})` } : variant === "right" ? { background: p.soft, borderLeft: `4px solid ${p.primary}` } : { background: p.soft }}>
-      {dark && <div data-cv-block className="grid h-16 w-16 place-items-center rounded-full text-[22px] font-bold text-white ring-2 ring-white/25" style={{ background: `linear-gradient(135deg, ${p.primary}, ${p.accent})`, fontFamily: t.fh }}>{d.initials}</div>}
-      {variant === "light" && <div data-cv-block><Name d={d} t={t} size={28} /><p className="mt-2 text-[12.5px] font-semibold" style={{ color: p.primary }}>{d.title}</p><span className="mt-4 block h-[3px] w-10 rounded-full" style={{ background: p.accent }} /></div>}
+      {dark && d.photo && <div data-cv-block><Photo d={d} size={108} ring={ringOf(p.dark, a("#ffffff", 0.35))} /></div>}
+      {dark && !d.photo && <div data-cv-block className="grid h-16 w-16 place-items-center rounded-full text-[22px] font-bold text-white ring-2 ring-white/25" style={{ background: `linear-gradient(135deg, ${p.primary}, ${p.accent})`, fontFamily: t.fh }}>{d.initials}</div>}
+      {variant === "light" && <div data-cv-block><Photo d={d} size={100} ring={ringOf(p.soft, p.primary)} className="mb-5" /><Name d={d} t={t} size={28} /><p className="mt-2 text-[12.5px] font-semibold" style={{ color: p.primary }}>{d.title}</p><span className="mt-4 block h-[3px] w-10 rounded-full" style={{ background: p.accent }} /></div>}
+      {variant === "right" && d.photo && <div data-cv-block><Photo d={d} size={128} shape="portrait" ring={`0 12px 24px -12px ${a(p.dark, 0.5)}`} /></div>}
       <ContactSec d={d} t={t} h={sideH} dark={dark} />
       <SkillsSec d={d} t={t} h={sideH} s={dark ? "chips-dark" : variant === "right" ? "list" : "outline"} />
       <LangSec d={d} t={t} h={sideH} dark={dark} />
@@ -246,9 +259,14 @@ function BannerLayout({ d, t }: { d: Data; t: Theme }) {
     <header data-cv-block className="relative overflow-hidden px-10 pb-9 pt-10 text-white" style={{ background: p.dark }}>
       <span className="absolute -right-16 -top-20 h-56 w-56 rounded-full opacity-25" style={{ background: p.accent }} />
       <span className="absolute -right-4 top-16 h-28 w-28 rounded-full opacity-20" style={{ background: p.primary }} />
-      <Name d={d} t={t} size={36} color="#fff" className="relative" />
-      <p className="relative mt-2 text-[14px] font-semibold" style={{ color: a("#ffffff", 0.75) }}>{d.title}</p>
-      <ContactRow d={d} className="relative mt-4 text-white/75" />
+      <div className="relative flex items-center gap-7">
+        <Photo d={d} size={108} ring={ringOf(p.dark, a("#ffffff", 0.45))} />
+        <div className="min-w-0">
+          <Name d={d} t={t} size={36} color="#fff" />
+          <p className="mt-2 text-[14px] font-semibold" style={{ color: a("#ffffff", 0.75) }}>{d.title}</p>
+          <ContactRow d={d} className="mt-4 text-white/75" />
+        </div>
+      </div>
     </header>
     <span className="block h-1.5" style={{ background: `linear-gradient(90deg, ${p.primary}, ${p.accent})` }} />
     <div className="grid grid-cols-[1fr_31%] gap-9 px-10 py-8">
@@ -264,9 +282,14 @@ function GradientLayout({ d, t }: { d: Data; t: Theme }) {
     <header data-cv-block className="relative overflow-hidden rounded-b-[28px] px-10 pb-10 pt-11 text-white" style={{ background: `linear-gradient(120deg, ${p.primary}, ${p.accent})` }}>
       <span className="absolute -bottom-24 -right-10 h-64 w-64 rounded-full border-[28px] border-white/10" />
       <span className="absolute right-40 top-6 h-10 w-10 rounded-full bg-white/10" />
-      <Name d={d} t={t} size={36} color="#fff" className="relative" />
-      <p className="relative mt-2 text-[14px] font-medium text-white/85">{d.title}</p>
-      <ContactRow d={d} className="relative mt-4 text-white/85" sep="/" />
+      <div className="relative flex items-center justify-between gap-6">
+        <div className="min-w-0">
+          <Name d={d} t={t} size={36} color="#fff" />
+          <p className="mt-2 text-[14px] font-medium text-white/85">{d.title}</p>
+          <ContactRow d={d} className="mt-4 text-white/85" sep="/" />
+        </div>
+        <Photo d={d} size={112} ring="0 0 0 5px rgba(255,255,255,0.45), 0 16px 30px -12px rgba(0,0,0,0.35)" />
+      </div>
     </header>
     <div className="space-y-6 px-10 py-8">
       <Summary d={d} t={t} h="bar" />
@@ -281,7 +304,7 @@ function SplitLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="px-10 py-10" style={fill}>
     <header data-cv-block className="flex items-end justify-between gap-6">
-      <div><Name d={d} t={t} size={34} /><p className="mt-1.5 text-[14px] font-semibold" style={{ color: p.accent }}>{d.title}</p></div>
+      <div className="flex items-center gap-5"><Photo d={d} size={88} ring={ringOf("#ffffff", p.accent)} /><div><Name d={d} t={t} size={34} /><p className="mt-1.5 text-[14px] font-semibold" style={{ color: p.accent }}>{d.title}</p></div></div>
       <ul className="space-y-0.5 text-right text-[10.5px] text-slate-600">{d.contact.map((x, i) => <li key={i}>{x}</li>)}</ul>
     </header>
     <span className="mb-7 mt-5 block h-[3px] rounded-full" style={{ background: `linear-gradient(90deg, ${p.primary} 0%, ${p.primary} 35%, ${p.accent} 35%, ${p.accent} 50%, ${a(p.primary, 0.15)} 50%)` }} />
@@ -297,10 +320,13 @@ function LabelsLayout({ d, t }: { d: Data; t: Theme }) {
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) =>
     <section data-cv-block className="grid grid-cols-[120px_1fr] gap-6 border-t pt-4" style={{ borderColor: a(p.dark, 0.1) }}><Heading v="label" t={t}>{label}</Heading><div>{children}</div></section>;
   return <div className="space-y-5 px-12 py-12" style={fill}>
-    <header data-cv-block className="pb-3">
-      <Name d={d} t={t} size={34} />
-      <p className="mt-1.5 text-[13.5px] font-medium" style={{ color: p.primary }}>{d.title}</p>
-      <ContactRow d={d} className="mt-3 text-slate-500" />
+    <header data-cv-block className="flex items-center justify-between gap-6 pb-3">
+      <div className="min-w-0">
+        <Name d={d} t={t} size={34} />
+        <p className="mt-1.5 text-[13.5px] font-medium" style={{ color: p.primary }}>{d.title}</p>
+        <ContactRow d={d} className="mt-3 text-slate-500" />
+      </div>
+      <Photo d={d} size={84} shape="portrait" className="grayscale-[15%]" />
     </header>
     {d.summary && <Row label="Profile"><p className="text-[11px] leading-[1.7] text-slate-700">{d.summary}</p></Row>}
     {d.exp.length > 0 && <Row label="Experience"><div className="space-y-4">{d.exp.map((x, i) => <Job key={i} x={x} t={t} />)}</div></Row>}
@@ -314,10 +340,13 @@ function LabelsLayout({ d, t }: { d: Data; t: Theme }) {
 function TimelineLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="space-y-7 px-10 py-10" style={fill}>
-    <header data-cv-block className="border-l-[5px] pl-5" style={{ borderColor: p.primary }}>
-      <Name d={d} t={t} size={34} />
-      <p className="mt-1 text-[14px] font-semibold" style={{ color: p.accent }}>{d.title}</p>
-      <ContactRow d={d} className="mt-3 text-slate-500" />
+    <header data-cv-block className="flex items-center justify-between gap-6 border-l-[5px] pl-5" style={{ borderColor: p.primary }}>
+      <div className="min-w-0">
+        <Name d={d} t={t} size={34} />
+        <p className="mt-1 text-[14px] font-semibold" style={{ color: p.accent }}>{d.title}</p>
+        <ContactRow d={d} className="mt-3 text-slate-500" />
+      </div>
+      <Photo d={d} size={96} ring={ringOf("#ffffff", p.accent)} />
     </header>
     <Summary d={d} t={t} h="bar" />
     <ExperienceSec d={d} t={t} h="bar" timeline />
@@ -331,10 +360,13 @@ function TimelineLayout({ d, t }: { d: Data; t: Theme }) {
 function BlocksLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="space-y-6 px-10 py-10" style={fill}>
-    <header data-cv-block>
-      <Name d={d} t={t} size={44} className="!leading-[0.95]" />
-      <p className="mt-2 text-[17px] font-bold" style={{ color: p.primary, fontFamily: t.fh }}>{d.title}</p>
-      <div className="mt-4 flex flex-wrap gap-1.5">{d.contact.map((x, i) => <span key={i} className="rounded-full px-2.5 py-1 text-[10px] font-medium" style={{ background: p.soft, color: p.dark }}>{x}</span>)}</div>
+    <header data-cv-block className="flex items-start justify-between gap-6">
+      <div className="min-w-0">
+        <Name d={d} t={t} size={44} className="!leading-[0.95]" />
+        <p className="mt-2 text-[17px] font-bold" style={{ color: p.primary, fontFamily: t.fh }}>{d.title}</p>
+        <div className="mt-4 flex flex-wrap gap-1.5">{d.contact.map((x, i) => <span key={i} className="rounded-full px-2.5 py-1 text-[10px] font-medium" style={{ background: p.soft, color: p.dark }}>{x}</span>)}</div>
+      </div>
+      <Photo d={d} size={104} shape="portrait" className="mr-2 mt-1 rotate-[3deg]" ring={`8px 8px 0 0 ${p.primary}`} />
     </header>
     <Summary d={d} t={t} h="pill" title="About me" />
     <ExperienceSec d={d} t={t} h="pill" />
@@ -347,6 +379,7 @@ function SerifLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="space-y-6 px-12 py-12" style={fill}>
     <header data-cv-block className="text-center">
+      <Photo d={d} size={100} ring={ringOf("#ffffff", p.accent)} className="mx-auto mb-5 block" />
       <Name d={d} t={t} size={38} />
       <p className="mt-2 text-[14px] italic" style={{ color: p.primary, fontFamily: t.fh }}>{d.title}</p>
       <div className="mx-auto mt-3 flex w-fit items-center gap-2"><span className="h-px w-10" style={{ background: p.accent }} /><span className="h-1.5 w-1.5 rotate-45" style={{ background: p.accent }} /><span className="h-px w-10" style={{ background: p.accent }} /></div>
@@ -364,7 +397,7 @@ function MonogramLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="px-10 py-10" style={fill}>
     <header data-cv-block className="flex items-center gap-5">
-      <div className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-2xl text-[26px] font-bold text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${p.primary}, ${p.accent})`, fontFamily: t.fh, boxShadow: `0 10px 24px -10px ${a(p.primary, 0.6)}` }}>{d.initials}</div>
+      {d.photo ? <Photo d={d} size={80} shape="rounded" ring={`0 10px 24px -10px ${a(p.primary, 0.6)}, 0 0 0 3px ${p.soft}`} /> : <div className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-2xl text-[26px] font-bold text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${p.primary}, ${p.accent})`, fontFamily: t.fh, boxShadow: `0 10px 24px -10px ${a(p.primary, 0.6)}` }}>{d.initials}</div>}
       <div><Name d={d} t={t} size={32} /><p className="mt-1 text-[13.5px] font-semibold" style={{ color: p.primary }}>{d.title}</p></div>
     </header>
     <ContactRow d={d} className="mt-5 rounded-lg px-4 py-2.5" style={{ background: p.soft, color: p.dark }} sep="|" />
@@ -378,11 +411,14 @@ function MonogramLayout({ d, t }: { d: Data; t: Theme }) {
 function UnderlineLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="space-y-6 px-11 py-11" style={fill}>
-    <header data-cv-block>
-      <Name d={d} t={t} size={38} />
-      <span className="mt-3 block h-[5px] w-20 rounded-full" style={{ background: `linear-gradient(90deg, ${p.primary}, ${p.accent})` }} />
-      <p className="mt-3 text-[14px] font-semibold" style={{ color: p.primary }}>{d.title}</p>
-      <ContactRow d={d} className="mt-2 text-slate-500" />
+    <header data-cv-block className="flex items-center justify-between gap-6">
+      <div className="min-w-0">
+        <Name d={d} t={t} size={38} />
+        <span className="mt-3 block h-[5px] w-20 rounded-full" style={{ background: `linear-gradient(90deg, ${p.primary}, ${p.accent})` }} />
+        <p className="mt-3 text-[14px] font-semibold" style={{ color: p.primary }}>{d.title}</p>
+        <ContactRow d={d} className="mt-2 text-slate-500" />
+      </div>
+      <Photo d={d} size={104} ring={ringOf("#ffffff", p.primary)} />
     </header>
     <Summary d={d} t={t} h="underline" />
     <ExperienceSec d={d} t={t} h="underline" />
@@ -395,6 +431,7 @@ function ColumnsLayout({ d, t }: { d: Data; t: Theme }) {
   const { p } = t;
   return <div className="border-t-[10px] px-10 pb-10 pt-9" style={{ ...fill, borderColor: p.primary }}>
     <header data-cv-block className="text-center">
+      <Photo d={d} size={92} ring={ringOf("#ffffff", p.primary)} className="mx-auto mb-4 block" />
       <Name d={d} t={t} size={34} />
       <p className="mt-1.5 text-[13px] font-semibold uppercase tracking-[0.25em]" style={{ color: p.accent }}>{d.title}</p>
       <ContactRow d={d} className="mt-3 justify-center text-slate-500" sep="◆" />

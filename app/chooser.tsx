@@ -148,8 +148,8 @@ export function Chooser({ onSelect }: { onSelect: (mode: DocMode) => void }) {
           <ChoiceCard
             tag="1–2 pages" title="Make a Resume"
             description="A concise, targeted summary of your strongest experience — ideal for most private-sector jobs."
-            points={["Short, focused, achievement-led", "Common in the US, Canada & startups", "Clean layout that parses well"]}
-            art={<MiniPaper />}
+            points={["Short, focused, achievement-led", "Optional profile photo", "30 modern templates & colour themes"]}
+            art={<MiniPaper photo />}
             onClick={e => leave(() => onSelect("resume"), e.currentTarget)}
           />
           <ChoiceCard
