@@ -46,9 +46,12 @@ html.js [data-intro] { visibility: hidden; }
   @page { size: A4; margin: 13mm; }
   body { background: white !important; }
   body * { visibility: hidden !important; }
-  #cv-paper, #cv-paper * { visibility: visible !important; opacity: 1 !important; transform: none !important; }
-  #cv-paper { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
-  .cv-paper { break-inside: auto; }
-  .cv-paper section, .cv-paper h1, .cv-paper h2, .cv-paper h3 { break-after: avoid; }
-  .cv-paper li { break-inside: avoid; }
+  /* Drop everything that isn't the paper or one of its ancestors, so no blank trailing pages are produced */
+  body *:not(:has(#cv-paper)):not(#cv-paper):not(#cv-paper *) { display: none !important; }
+  #cv-paper, #cv-paper * { visibility: visible !important; opacity: 1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #cv-paper { transform: none !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+  #cv-paper [data-cv-block] { transform: none !important; }
+  #cv-paper.resume-paper { min-height: 270mm !important; }
+  #cv-paper section, #cv-paper h1, #cv-paper h2, #cv-paper h3 { break-after: avoid; }
+  #cv-paper li, #cv-paper .avoid-break { break-inside: avoid; }
 }

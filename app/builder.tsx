@@ -6,6 +6,8 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { Magnetic, SplitWords, dur } from "./motion";
 import { STORAGE_KEY, lines, modeMeta, toPhotoDataUrl, type CV, type DocMode, type Education, type Experience, type Template } from "./cv";
+import { ResumeDoc, resumeTemplates, templateById } from "./templates";
+import { PaletteSwatches, TemplateGallery } from "./template-gallery";
 
 const tabs = [
   { id: "personal", name: "Personal" }, { id: "summary", name: "Summary" }, { id: "experience", name: "Experience" },
@@ -61,13 +63,21 @@ function PhotoField({ photo, onChange }: { photo?: string; onChange: (v: string 
   );
 }
 
-export function Builder({ mode, cv, setCv, template, setTemplate, onChangeMode }: {
+export function Builder({ mode, cv, setCv, template, setTemplate, resumeTpl, setResumeTpl, paletteId, setPaletteId, onChangeMode }: {
   mode: DocMode; cv: CV; setCv: React.Dispatch<React.SetStateAction<CV>>;
-  template: Template; setTemplate: (t: Template) => void; onChangeMode: () => void;
+  template: Template; setTemplate: (t: Template) => void;
+  resumeTpl: string; setResumeTpl: (id: string) => void;
+  paletteId: string | null; setPaletteId: (id: string | null) => void;
+  onChangeMode: () => void;
 }) {
   const meta = modeMeta[mode];
+  const isResume = mode === "resume";
+  const rTpl = templateById(resumeTpl);
+  const rIndex = resumeTemplates.findIndex(x => x.id === rTpl.id);
+  const stepTemplate = (delta: number) => setResumeTpl(resumeTemplates[(rIndex + delta + resumeTemplates.length) % resumeTemplates.length].id);
   const [activeTab, setActiveTab] = useState("personal");
   const [saved, setSaved] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
 
   const root = useRef<HTMLDivElement>(null);
   const tabBar = useRef<HTMLDivElement>(null);
@@ -199,13 +209,13 @@ export function Builder({ mode, cv, setCv, template, setTemplate, onChangeMode }
   /* ---------- Template switch ---------- */
   const firstTemplate = useRef(true);
   useGSAP(() => {
-    gsap.to(templatePill.current, { xPercent: template === "modern" ? 100 : 0, duration: firstTemplate.current ? 0 : dur(0.5), ease: "expo.out" });
+    if (templatePill.current) gsap.to(templatePill.current, { xPercent: template === "modern" ? 100 : 0, duration: firstTemplate.current ? 0 : dur(0.5), ease: "expo.out" });
     if (firstTemplate.current) { firstTemplate.current = false; return; }
     if (!dur(1)) return;
     gsap.timeline()
       .fromTo(paper.current, { scale: 0.985, y: 6 }, { scale: 1, y: 0, duration: 0.7, ease: "expo.out", clearProps: "transform" })
       .fromTo(paper.current!.querySelectorAll("[data-cv-block]"), { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, stagger: 0.05, duration: 0.5, ease: "power3.out", clearProps: "transform,opacity,visibility" }, 0.05);
-  }, { dependencies: [template] });
+  }, { dependencies: [template, resumeTpl, paletteId] });
 
   /* ---------- "Live" pulse on edit ---------- */
   const firstEdit = useRef(true);
@@ -321,12 +331,28 @@ export function Builder({ mode, cv, setCv, template, setTemplate, onChangeMode }
               <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">Live {meta.noun} preview{mode === "cv-ats" && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600 ring-1 ring-emerald-200">ATS-safe</span>}</h2>
               <p className="mt-0.5 text-xs text-slate-500">Your changes appear here instantly.</p>
             </div>
-            <div className="relative grid grid-cols-2 rounded-xl border border-white/80 bg-white/80 p-1 shadow-sm backdrop-blur">
+            {isResume ? (
+              <div className="flex items-center gap-1 rounded-xl border border-white/80 bg-white/80 p-1 shadow-sm backdrop-blur">
+                <button onClick={() => stepTemplate(-1)} aria-label="Previous template" className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">‹</button>
+                <button onClick={() => setGalleryOpen(true)} className="group flex items-center gap-2 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 px-3 py-1.5 text-xs font-semibold text-white shadow-md shadow-indigo-500/30 transition hover:shadow-indigo-500/50">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" className="transition-transform duration-300 group-hover:rotate-90"><rect x="1" y="1" width="6" height="6" rx="1.5" /><rect x="9" y="1" width="6" height="6" rx="1.5" /><rect x="1" y="9" width="6" height="6" rx="1.5" /><rect x="9" y="9" width="6" height="6" rx="1.5" /></svg>
+                  {rTpl.name}<span className="rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] tabular-nums">{rIndex + 1}/{resumeTemplates.length}</span>
+                </button>
+                <button onClick={() => stepTemplate(1)} aria-label="Next template" className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">›</button>
+              </div>
+            ) : <div className="relative grid grid-cols-2 rounded-xl border border-white/80 bg-white/80 p-1 shadow-sm backdrop-blur">
               <div ref={templatePill} className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/30" />
               {(["classic", "modern"] as const).map(t => <button key={t} onClick={() => setTemplate(t)} className={`relative z-10 rounded-lg px-4 py-1.5 text-xs font-semibold capitalize transition-colors duration-300 ${template === t ? "text-white" : "text-slate-500 hover:text-slate-800"}`}>{t}</button>)}
-            </div>
+            </div>}
           </div>
-          <article ref={paper} id="cv-paper" className={`cv-paper mx-auto min-h-[760px] max-w-[850px] rounded-sm bg-white p-8 shadow-[0_30px_80px_-30px_rgba(30,27,75,0.35),0_0_0_1px_rgba(15,23,42,0.04)] sm:p-10 ${template === "modern" ? "modern-template" : ""}`}>
+          {isResume && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/80 bg-white/70 px-4 py-3 shadow-sm backdrop-blur">
+            <div className="flex flex-wrap items-center gap-3"><span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Colour</span><PaletteSwatches value={paletteId} onChange={setPaletteId} defaultId={rTpl.palette} /></div>
+            <button onClick={() => setGalleryOpen(true)} className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">Browse all {resumeTemplates.length} templates →</button>
+          </div>}
+          <article ref={paper} id="cv-paper" className={isResume
+            ? "resume-paper mx-auto flex aspect-[850/1100] max-w-[850px] flex-col rounded-sm bg-white shadow-[0_30px_80px_-30px_rgba(30,27,75,0.35),0_0_0_1px_rgba(15,23,42,0.04)]"
+            : `cv-paper mx-auto min-h-[760px] max-w-[850px] rounded-sm bg-white p-8 shadow-[0_30px_80px_-30px_rgba(30,27,75,0.35),0_0_0_1px_rgba(15,23,42,0.04)] sm:p-10 ${template === "modern" ? "modern-template" : ""}`}>
+            {isResume ? <ResumeDoc cv={cv} template={rTpl} paletteId={paletteId} /> : <>
             <div data-cv-block className={`flex items-start justify-between gap-6 ${template === "modern" ? "border-l-4 border-indigo-600 pl-5" : ""}`}>
               <div className="min-w-0">
                 <h1 className="text-[30px] font-extrabold leading-tight tracking-tight text-slate-900">{cv.name || "Your Name"}</h1>
@@ -337,16 +363,18 @@ export function Builder({ mode, cv, setCv, template, setTemplate, onChangeMode }
               {showPhoto && <img src={cv.photo} alt={`${cv.name} photo`} className="cv-photo h-[110px] w-[86px] shrink-0 rounded-md object-cover ring-1 ring-slate-200" />}
               {meta.photo && !cv.photo && <div className="grid h-[110px] w-[86px] shrink-0 place-items-center rounded-md border border-dashed border-slate-300 text-center text-[9px] font-semibold uppercase tracking-wider text-slate-400 print:hidden">Your<br />photo</div>}
             </div>
-            {cv.summary && <section data-cv-block className="mt-7"><SectionTitle>{mode === "resume" ? "Profile" : "Professional Summary"}</SectionTitle><p className="whitespace-pre-line text-[11px] leading-[1.65] text-slate-700">{cv.summary}</p></section>}
-            {cv.experience.some(x => x.role || x.company) && <section data-cv-block className="mt-6"><SectionTitle>{mode === "resume" ? "Experience" : "Professional Experience"}</SectionTitle><div className="space-y-4">{cv.experience.filter(x => x.role || x.company).map((x, i) => <div key={i}><div className="flex flex-wrap items-baseline justify-between gap-x-3"><h3 className="text-[12px] font-bold text-slate-900">{x.role}</h3><span className="text-[10px] text-slate-500">{[x.start, x.end].filter(Boolean).join(" – ")}</span></div><p className="mt-0.5 text-[11px] font-semibold text-slate-700">{[x.company, x.location].filter(Boolean).join(" | ")}</p>{lines(x.bullets).length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[10.5px] leading-[1.55] text-slate-700">{lines(x.bullets).map((b, j) => <li key={j}>{b}</li>)}</ul>}</div>)}</div></section>}
+            {cv.summary && <section data-cv-block className="mt-7"><SectionTitle>Professional Summary</SectionTitle><p className="whitespace-pre-line text-[11px] leading-[1.65] text-slate-700">{cv.summary}</p></section>}
+            {cv.experience.some(x => x.role || x.company) && <section data-cv-block className="mt-6"><SectionTitle>Professional Experience</SectionTitle><div className="space-y-4">{cv.experience.filter(x => x.role || x.company).map((x, i) => <div key={i}><div className="flex flex-wrap items-baseline justify-between gap-x-3"><h3 className="text-[12px] font-bold text-slate-900">{x.role}</h3><span className="text-[10px] text-slate-500">{[x.start, x.end].filter(Boolean).join(" – ")}</span></div><p className="mt-0.5 text-[11px] font-semibold text-slate-700">{[x.company, x.location].filter(Boolean).join(" | ")}</p>{lines(x.bullets).length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[10.5px] leading-[1.55] text-slate-700">{lines(x.bullets).map((b, j) => <li key={j}>{b}</li>)}</ul>}</div>)}</div></section>}
             {cv.education.some(x => x.degree || x.school) && <section data-cv-block className="mt-6"><SectionTitle>Education</SectionTitle><div className="space-y-3">{cv.education.filter(x => x.degree || x.school).map((x, i) => <div key={i}><div className="flex flex-wrap items-baseline justify-between gap-x-3"><h3 className="text-[11px] font-bold">{x.degree}</h3><span className="text-[10px] text-slate-500">{[x.start, x.end].filter(Boolean).join(" – ")}</span></div><p className="text-[11px] text-slate-700">{[x.school, x.location].filter(Boolean).join(" | ")}</p>{x.details && <p className="mt-0.5 text-[10px] text-slate-600">{x.details}</p>}</div>)}</div></section>}
             {cv.skills && <section data-cv-block className="mt-6"><SectionTitle>Skills</SectionTitle><p className="text-[10.5px] leading-[1.7] text-slate-700">{cv.skills.split(",").map(s => s.trim()).filter(Boolean).join("  •  ")}</p></section>}
             {cv.certifications && <section data-cv-block className="mt-6"><SectionTitle>Certifications</SectionTitle><ul className="list-disc space-y-0.5 pl-4 text-[10.5px] text-slate-700">{lines(cv.certifications).map((x, i) => <li key={i}>{x}</li>)}</ul></section>}
             {cv.languages && <section data-cv-block className="mt-6"><SectionTitle>Languages</SectionTitle><p className="whitespace-pre-line text-[10.5px] text-slate-700">{cv.languages}</p></section>}
+            </>}
           </article>
           <p className="mx-auto mt-4 max-w-[850px] text-center text-[11px] leading-5 text-slate-500">{meta.tip}</p>
         </section>
       </div>
+      {galleryOpen && <TemplateGallery cv={cv} currentId={rTpl.id} paletteId={paletteId} onPick={setResumeTpl} onPalette={setPaletteId} onClose={() => setGalleryOpen(false)} />}
       <footer className="mt-14 border-t border-slate-200/70 py-6 text-center text-xs text-slate-400">ResumeCraft · Your information stays in this browser unless you choose to share it.</footer>
     </div>
   </div>;
